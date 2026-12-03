@@ -72,8 +72,10 @@ Anticipator::Anticipator(InputListener const* producer, Neat const& desc)
    if (desc.ExtractData(event))
       Update(event);
    else {
-      LglsAssert(desc.ExtractData(mEventType),
+      const auto tags = desc.GetData<RTTI::TMeta>();
+      LglsAssert(tags and tags->GetCount(),
          "Invalid event for anticipator from: ", desc);
+      mEventType = (*tags)[0].As<RTTI::TMeta>();
 
       // Optional state override                                        
       desc.ExtractData(mEventState);

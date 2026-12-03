@@ -71,6 +71,10 @@ void InputGatherer::Interact(Verb& verb) {
       PushEvent(e);
       verb.Done();
    });
+   verb.ForEachDeep([&](Tag const& tag) {
+      PushEvent(Event {tag});
+      verb.Done();
+   });
 }
 
 /// System update routine                                                     

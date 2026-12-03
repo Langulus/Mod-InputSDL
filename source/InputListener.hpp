@@ -30,7 +30,7 @@ protected:
    
    // Event and state on which anticipator reacts                       
    // Contained payload acts as a context for the precompiled flow      
-   RTTI::DMeta mEventType;
+   RTTI::TMeta mEventType;
    EventState mEventState;
    Many mEventPayload;
    TimePoint mEventTimestamp;
