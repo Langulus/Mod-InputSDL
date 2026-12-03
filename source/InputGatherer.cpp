@@ -53,6 +53,8 @@ InputGatherer::~InputGatherer() {
 /// First stage destruction                                                   
 void InputGatherer::Teardown() {
    mListeners.Teardown();
+   ProducedFrom<InputSDL>::Teardown();
+   Things::Part::Teardown();
 }
 
 /// Produce GUI elements in the system                                        

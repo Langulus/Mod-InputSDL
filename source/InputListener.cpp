@@ -23,6 +23,8 @@ InputListener::InputListener(InputGatherer const* producer, Neat const& descript
 /// First stage destruction                                                   
 void InputListener::Teardown() {
    mAnticipators.Teardown();
+   ProducedFrom<InputGatherer>::Teardown();
+   Things::Part::Teardown();
 }
 
 /// React on environmental change                                             

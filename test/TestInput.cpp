@@ -61,9 +61,9 @@ SCENARIO("Input handler creation") {
          }
       #endif
 
-         REQUIRE(memoryState.Assert());
-         REQUIRE_FALSE(Allocator::CollectGarbage());
       }
+      REQUIRE(memoryState.Assert());
+      REQUIRE_FALSE(Allocator::CollectGarbage());
    }
 }
 
