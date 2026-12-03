@@ -7,6 +7,7 @@
 ///                                                                           
 #include "InputGatherer.hpp"
 #include "InputSDL.hpp"
+#include <Langulus/CppAPI/Platform.hpp>
 
 
 /// Gatherer construction                                                     
@@ -16,6 +17,12 @@ InputGatherer::InputGatherer(InputSDL const* producer, Neat const& descriptor)
    : Downcastable {this}
    , ProducedFrom {producer, descriptor} {
    VERBOSE_INPUT("Initializing...");
+   if (SeekPartAux<Things::Window>(descriptor)) {
+      // The window's platform module pumps its own focused input.
+      mWindowOwned = true;
+      Couple(descriptor);
+      return;
+   }
    // Create an invisible window so that we can capture and track       
    // the global mouse                                                  
    mInputFocus = SDL_CreateWindow(
@@ -35,7 +42,7 @@ InputGatherer::InputGatherer(InputSDL const* producer, Neat const& descriptor)
       return;
    }
 
-   LglsAssert(SDL_SetWindowRelativeMouseMode(mInputFocus, true) >= 0,
+   LglsAssert(SDL_SetWindowRelativeMouseMode(mInputFocus, true),
       "SDL failed to set relative mouse mode. SDL_Error: ",
       SDL_GetError()
    );
@@ -66,14 +73,15 @@ void InputGatherer::Create(Verb& verb) {
 /// Interact with all listeners                                               
 ///   @param verb interaction verb                                            
 void InputGatherer::Interact(Verb& verb) {
-   // Gather the relevant events                                        
-   verb.ForEachDeep([&](Event const& e) {
-      PushEvent(e);
+   auto gather = [&](Event const& event) {
+      for (auto& listener : mListeners)
+         listener.OnWindowEvent(event);
+      PushEvent(event);
       verb.Done();
-   });
+   };
+   verb.ForEachDeep([&](Event const& event) { gather(event); });
    verb.ForEachDeep([&](Tag const& tag) {
-      PushEvent(Event {tag});
-      verb.Done();
+      gather(Event {tag});
    });
 }
 
@@ -84,7 +92,8 @@ void InputGatherer::Interact(Verb& verb) {
 bool InputGatherer::Update(Time deltaTime, EventQueue const& globalEvents) {
    // React to the gathered inputs                                      
    for (auto& listener : mListeners) {
-      listener.Update(deltaTime, globalEvents);
+      if (not mWindowOwned)
+         listener.Update(deltaTime, globalEvents);
       listener.Update(deltaTime, mEventQueue);
    }
 

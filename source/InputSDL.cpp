@@ -32,7 +32,7 @@ InputSDL::InputSDL(Runtime* runtime, Neat const&)
 
    // Initialize SDL for input                                          
    VERBOSE_INPUT("Initializing...");
-   LglsAssert(SDL_Init(SDL_INIT_GAMEPAD) >= 0,
+   LglsAssert(SDL_Init(SDL_INIT_GAMEPAD),
       "SDL failed to initialize - no input will be available. SDL_Error: ",
       SDL_GetError()
    );
@@ -61,7 +61,10 @@ bool InputSDL::Update(Time deltaTime) {
    Math::Vec2f mouseScroll;
    SDL_Event e;
 
-   while (SDL_PollEvent(&e) != 0) {
+   bool needsSDL = false;
+   for (auto& gatherer : mGatherers)
+      needsSDL |= not gatherer.UsesPlatformWindow();
+   while (needsSDL and SDL_PollEvent(&e) != 0) {
       switch (e.type) {
       case SDL_EVENT_QUIT:
          // User requests quit                                          

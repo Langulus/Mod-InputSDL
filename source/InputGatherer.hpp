@@ -32,6 +32,7 @@ private:
    // Mouse and keyboard inputs always require a window in order to     
    // work relatively. This window will be a small borderless one.      
    SDL_Window* mInputFocus {};
+   bool mWindowOwned = false;
 
 public:
     InputGatherer(InputSDL const*, Neat const&);
@@ -39,8 +40,19 @@ public:
 
    void Create(Verb&);
    void Interact(Verb&);
+   bool UsesPlatformWindow() const noexcept { return mWindowOwned; }
 
    bool Update(Time, EventQueue const&);
    void Refresh();
    void Teardown();
 };
+
+namespace Langulus::CTTI {
+   LglsImplementAbilitiesFor(::InputGatherer) {
+      using Can = Verbs::Emit;
+      static bool Default(::InputGatherer& self, Can& verb) {
+         self.Interact(verb);
+         return verb.IsDone();
+      }
+   };
+}

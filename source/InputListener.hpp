@@ -12,6 +12,9 @@
 #include <Langulus/Time.hpp>
 #include <Langulus/Verbs/Create.hpp>
 #include <Langulus/Event.hpp>
+#include <Langulus/WindowCommands.hpp>
+#include <deque>
+#include <vector>
 
 struct Anticipator;
 
@@ -64,7 +67,7 @@ LANGULUS_MORPHISM(Anticipator, Annies::Text);
 ///   Input listener                                                          
 ///                                                                           
 /// Reacts on events by executing custom scripts in the context of the owner  
-struct InputListener final : Things::InputListener, ProducedFrom<InputGatherer> {
+struct InputListener final : Things::InputListener, ProducedFrom<InputGatherer>, WindowCommands {
    using CTTI_Abstract = No;
    using CTTI_Producer = InputGatherer;
    using CTTI_Bases    = Things::InputListener;
@@ -76,6 +79,8 @@ private:
    [[maybe_unused]] Real mControlFactor = 1;
    // Anticipators that react on events                                 
    TFactoryUnique<Anticipator> mAnticipators;
+   std::vector<std::pair<RTTI::TMeta, Text>> mBindings;
+   std::deque<std::pair<Text, Many>> mCommands;
 
    void AutoBind();
 
@@ -83,6 +88,8 @@ public:
    InputListener(InputGatherer const*, Neat const&);
 
    void Create(Verb&);
+   void OnWindowEvent(Event const&);
+   bool NextCommand(Text&, Many&) override;
    void Update(Time const&, EventQueue const&);
    void Refresh();
    void Teardown();

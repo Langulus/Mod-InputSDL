@@ -40,8 +40,10 @@ file(GLOB_RECURSE
 
 # Build the module                                                              
 add_langulus_mod(LangulusModInputSDL ${LANGULUS_MOD_INPUTSDL_SOURCES})
+add_library(LangulusWindowCommands INTERFACE)
+target_include_directories(LangulusWindowCommands INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 
-target_link_libraries(LangulusModInputSDL PRIVATE SDL3-static)
+target_link_libraries(LangulusModInputSDL PRIVATE SDL3-static LangulusWindowCommands)
 
 if(LANGULUS_OPTION_TESTING)
 	enable_testing()

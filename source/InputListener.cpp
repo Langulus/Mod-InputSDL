@@ -16,8 +16,35 @@ InputListener::InputListener(InputGatherer const* producer, Neat const& descript
    : Downcastable {this}
    , ProducedFrom {producer, descriptor} {
    VERBOSE_INPUT("Initializing...");
+   if (auto input = descriptor.GetTag<Tags::Input>()) {
+      input->ForEachDeep([&](Tag const& key) {
+         LglsAssert(key.Is<Text>() and key.GetCount() == 1, "Expected one command name per key");
+         for (auto& binding : mBindings)
+            LglsAssert(binding.first != key.GetTag(), "Duplicate window input binding");
+         mBindings.emplace_back(key.GetTag(), key.As<Text>());
+      });
+      LglsAssert(not mBindings.empty(), "Window input bindings are empty");
+   }
    Couple(descriptor);
    VERBOSE_INPUT("Initialized");
+}
+
+void InputListener::OnWindowEvent(Event const& event) {
+   if (not event.GetEventState().IsBegin()) return;
+   for (auto& [key, name] : mBindings) {
+      if (key == event.GetEvent()) {
+         mCommands.emplace_back(name, event.GetPayload());
+         return;
+      }
+   }
+}
+
+bool InputListener::NextCommand(Text& name, Many& payload) {
+   if (mCommands.empty()) return false;
+   name = std::move(mCommands.front().first);
+   payload = std::move(mCommands.front().second);
+   mCommands.pop_front();
+   return true;
 }
 
 /// First stage destruction                                                   
