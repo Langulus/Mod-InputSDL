@@ -35,10 +35,12 @@ InputGatherer::InputGatherer(InputSDL const* producer, Neat const& descriptor)
       return;
    }
 
-   LglsAssert(SDL_SetWindowRelativeMouseMode(mInputFocus, true) >= 0,
-      "SDL failed to set relative mouse mode. SDL_Error: ",
-      SDL_GetError()
-   );
+   if (not SDL_SetWindowRelativeMouseMode(mInputFocus, true)) {
+      const Text error {SDL_GetError()};
+      SDL_DestroyWindow(mInputFocus);
+      mInputFocus = nullptr;
+      LglsError("SDL failed to set relative mouse mode. SDL_Error: ", error);
+   }
 
    Couple(descriptor);
    VERBOSE_INPUT("Initialized");

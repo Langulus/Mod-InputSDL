@@ -8,10 +8,26 @@
 #include <Langulus/CppAPI/Input.hpp>
 #include <Langulus/Testing.hpp>
 #include <Langulus/Allocator.hpp>
+#include "../source/Export.hpp"
 
 using namespace Langulus;
 using Things::Thing;
 
+TEST_CASE("SDL mouse button translation") {
+   REQUIRE(TranslateMouse(SDL_BUTTON_LEFT) == MetaTagOf<Keys::LeftMouse>());
+   REQUIRE(TranslateMouse(SDL_BUTTON_MIDDLE) == MetaTagOf<Keys::MiddleMouse>());
+   REQUIRE(TranslateMouse(SDL_BUTTON_RIGHT) == MetaTagOf<Keys::RightMouse>());
+   REQUIRE(TranslateMouse(SDL_BUTTON_X1) == MetaTagOf<Keys::Mouse4>());
+   REQUIRE(TranslateMouse(SDL_BUTTON_X2) == MetaTagOf<Keys::Mouse5>());
+}
+
+TEST_CASE("Unsupported SDL notifications do not interrupt input") {
+   REQUIRE(IsUnhandledInputNotification(SDL_EVENT_CLIPBOARD_UPDATE));
+   REQUIRE(IsUnhandledInputNotification(SDL_EVENT_JOYSTICK_AXIS_MOTION));
+   REQUIRE(IsUnhandledInputNotification(SDL_EVENT_JOYSTICK_BUTTON_DOWN));
+   REQUIRE_FALSE(IsUnhandledInputNotification(SDL_EVENT_KEY_DOWN));
+   REQUIRE_FALSE(IsUnhandledInputNotification(SDL_EVENT_QUIT));
+}
 
 SCENARIO("Input handler creation") {
    static MemoryState memoryState;

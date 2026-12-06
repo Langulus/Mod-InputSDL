@@ -18,7 +18,6 @@ LANGULUS_DEFINE_MODULE(
 
 
 auto TranslateKey(SDL_Scancode) -> RTTI::TMeta;
-auto TranslateMouse(Uint8) -> RTTI::TMeta;
 
 
 /// Module construction                                                       
@@ -32,7 +31,7 @@ InputSDL::InputSDL(Runtime* runtime, Neat const&)
 
    // Initialize SDL for input                                          
    VERBOSE_INPUT("Initializing...");
-   LglsAssert(SDL_Init(SDL_INIT_GAMEPAD) >= 0,
+   LglsAssert(SDL_Init(SDL_INIT_GAMEPAD),
       "SDL failed to initialize - no input will be available. SDL_Error: ",
       SDL_GetError()
    );
@@ -62,34 +61,15 @@ bool InputSDL::Update(Time deltaTime) {
    SDL_Event e;
 
    while (SDL_PollEvent(&e) != 0) {
+      if (IsUnhandledInputNotification(e.type)) {
+         VERBOSE_INPUT("Ignoring unsupported SDL notification: ", e.type);
+         continue;
+      }
+
       switch (e.type) {
       case SDL_EVENT_QUIT:
          // User requests quit                                          
          return false;
-      case SDL_EVENT_JOYSTICK_AXIS_MOTION:
-         VERBOSE_INPUT("Joystick axis motion");
-         TODO();
-         break;
-      case SDL_EVENT_JOYSTICK_BALL_MOTION:
-         VERBOSE_INPUT("Joystick ball motion");
-         TODO();
-         break;
-      case SDL_EVENT_JOYSTICK_BUTTON_DOWN:
-         VERBOSE_INPUT("Joystick button down");
-         TODO();
-         break;
-      case SDL_EVENT_JOYSTICK_BUTTON_UP:
-         VERBOSE_INPUT("Joystick button up");
-         TODO();
-         break;
-      case SDL_EVENT_JOYSTICK_HAT_MOTION:
-         VERBOSE_INPUT("Joystick hat motion");
-         TODO();
-         break;
-      case SDL_EVENT_CLIPBOARD_UPDATE:
-         VERBOSE_INPUT("Clipboard change detected");
-         TODO();
-         break;
       case SDL_EVENT_MOUSE_MOTION:
          // Mouse moved                                                 
          mouseMovement.x += e.motion.xrel;
@@ -449,22 +429,6 @@ auto TranslateKey(SDL_Scancode i) -> RTTI::TMeta {
    case SDL_SCANCODE_ENDCALL:                TODO(); return {}; // missing
    default:
       LglsError("Missing keyboard event");
-      return {};
-   }
-}
-
-auto TranslateMouse(Uint8 e) -> RTTI::TMeta {
-   switch (e) {
-   case 0: return MetaTagOf<Keys::LeftMouse>();
-   case 1: return MetaTagOf<Keys::RightMouse>();
-   case 2: return MetaTagOf<Keys::MiddleMouse>();
-   case 3: return MetaTagOf<Keys::Mouse4>();
-   case 4: return MetaTagOf<Keys::Mouse5>();
-   case 5: return MetaTagOf<Keys::Mouse6>();
-   case 6: return MetaTagOf<Keys::Mouse7>();
-   case 7: return MetaTagOf<Keys::Mouse8>();
-   default:
-      LglsError("Missing mouse button event");
       return {};
    }
 }

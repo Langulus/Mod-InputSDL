@@ -7,5 +7,6 @@ file(GLOB_RECURSE
 add_langulus_test(LangulusModInputSDLTest
 	SOURCES			${LANGULUS_MOD_INPUTSDL_TEST_SOURCES}
 	LIBRARIES		Langulus
+					SDL3-static
 	DEPENDENCIES    LangulusModInputSDL
 )
