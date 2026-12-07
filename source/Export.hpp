@@ -7,7 +7,6 @@
 ///                                                                           
 #pragma once
 #include <Langulus/CppAPI/Input.hpp>
-#include <Langulus/Math/Vector.hpp>
 
 using namespace Langulus;
 using Things::EventSignature;
@@ -41,21 +40,5 @@ inline bool IsUnhandledInputNotification(Uint32 type) noexcept {
       return true;
    default:
       return false;
-   }
-}
-
-inline auto TranslateMouse(Uint8 button) -> RTTI::TMeta {
-   switch (button) {
-   case SDL_BUTTON_LEFT:   return MetaTagOf<Keys::LeftMouse>();
-   case SDL_BUTTON_MIDDLE: return MetaTagOf<Keys::MiddleMouse>();
-   case SDL_BUTTON_RIGHT:  return MetaTagOf<Keys::RightMouse>();
-   case SDL_BUTTON_X1:     return MetaTagOf<Keys::Mouse4>();
-   case SDL_BUTTON_X2:     return MetaTagOf<Keys::Mouse5>();
-   case 6: return MetaTagOf<Keys::Mouse6>();
-   case 7: return MetaTagOf<Keys::Mouse7>();
-   case 8: return MetaTagOf<Keys::Mouse8>();
-   default:
-      LglsError("Missing mouse button event");
-      return {};
    }
 }

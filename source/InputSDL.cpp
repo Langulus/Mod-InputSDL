@@ -6,6 +6,8 @@
 /// SPDX-License-Identifier: GPL-3.0-or-later                                 
 ///                                                                           
 #include "InputSDL.hpp"
+#include "InputTranslations.hpp"
+#include <Langulus/Math/Vector.hpp>
 #include <Langulus/Profiler.hpp>
 
 LANGULUS_DEFINE_MODULE(

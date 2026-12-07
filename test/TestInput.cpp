@@ -8,7 +8,7 @@
 #include <Langulus/CppAPI/Input.hpp>
 #include <Langulus/Testing.hpp>
 #include <Langulus/Allocator.hpp>
-#include "../source/Export.hpp"
+#include "../source/InputTranslations.hpp"
 
 using namespace Langulus;
 using Things::Thing;

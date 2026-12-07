@@ -11,7 +11,6 @@
 #include <Langulus/Producible.hpp>
 #include <Langulus/Time.hpp>
 #include <Langulus/Verbs/Create.hpp>
-#include <Langulus/Event.hpp>
 
 struct Anticipator;
 
