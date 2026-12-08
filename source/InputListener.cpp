@@ -22,6 +22,7 @@ InputListener::InputListener(InputGatherer const* producer, Neat const& descript
 
 /// First stage destruction                                                   
 void InputListener::Teardown() {
+   mEventHandler = {};
    mAnticipators.Teardown();
    ProducedFrom<InputGatherer>::Teardown();
    Things::Part::Teardown();
@@ -42,6 +43,9 @@ void InputListener::Create(Verb& verb) {
 ///   @param deltaTime time between Update calls                              
 ///   @param events events to react to                                        
 void InputListener::Update(Time const& deltaTime, EventQueue const& events) {
+   if (mEventHandler and events)
+      mEventHandler(events);
+
    // Execute all active anticipators' scripts                          
    for (auto& ant : mAnticipators) {
       if (not ant.Interact(events))

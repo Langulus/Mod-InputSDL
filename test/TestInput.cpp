@@ -83,3 +83,35 @@ SCENARIO("Input handler creation") {
    }
 }
 
+TEST_CASE("Input listeners deliver queued events to native handlers") {
+   static MemoryState memoryState;
+   {
+      size_t deliveries = 0;
+      auto root = Thing::Root<false>("InputSDL");
+      REQUIRE(root.CreatePart<Things::InputGatherer>());
+      auto* gatherer = dynamic_cast<Things::InputGatherer*>(
+         root.GetPartMeta(MetaDataOf<Things::InputGatherer>()));
+      REQUIRE(gatherer);
+
+      auto listener = root.CreatePart<Things::InputListener>();
+      REQUIRE(listener);
+      listener.As<Things::InputListener>().SetEventHandler([&](Things::EventQueue const& events) {
+         const auto drop = events.Find(Things::EventSignature {MetaTagOf<Events::WindowFileDrop>(), EventState::Point});
+         if (drop) {
+            REQUIRE(drop.GetVal().GetPayload().As<Text>() == "dropped-file.txt");
+            ++deliveries;
+         }
+      });
+      REQUIRE(root.Update({}));
+      REQUIRE(deliveries == 0);
+
+      gatherer->PushEvent(Events::WindowFileDrop {EventState::Point, Text {"dropped-file.txt"}});
+      REQUIRE(root.Update({}));
+      REQUIRE(deliveries == 1);
+      REQUIRE(root.Update({}));
+      REQUIRE(deliveries == 1);
+   }
+   REQUIRE(memoryState.Assert());
+   REQUIRE_FALSE(Allocator::CollectGarbage());
+}
+
