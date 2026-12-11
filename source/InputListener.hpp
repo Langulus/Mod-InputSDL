@@ -28,30 +28,20 @@ protected:
    friend struct InputListener;
    
    // Event and state on which anticipator reacts                       
-   // Contained payload acts as a context for the precompiled flow      
    RTTI::TMeta mEventType;
    EventState mEventState;
-   Many mEventPayload;
-   TimePoint mEventTimestamp;
-
-   void Update(Event const& src) { //TODO event decomposition is required cuz we can't get pointer to payload. fix it eventually with Com::Composite
-      mEventType = src.GetEvent();
-      mEventState = src.GetEventState();
-      mEventPayload = src.GetPayload();
-      mEventTimestamp = src.GetTimestamp();
-   }
 
    // Marks the anticipator as active in case of Begin/End events       
    bool mActive = false;
+   Many mHeldPayload;
    // Script                                                            
    Flow::Code mScript;
-   // Precompiled mScript to execute as event reaction                  
-   Temporal mFlow;
+   Many mReaction;
+
+   void React(InputListener&, Many const& payload) const;
 
 public:
    Anticipator(InputListener const*, Neat const&);
-
-   bool Interact(EventQueue const&);
 
    explicit operator Text() const;
 };
@@ -75,6 +65,7 @@ private:
    [[maybe_unused]] Real mControlFactor = 1;
    // Anticipators that react on events                                 
    TFactoryUnique<Anticipator> mAnticipators;
+   TMany<Event> mReadyEmits;
 
    void AutoBind();
 
@@ -82,7 +73,8 @@ public:
    InputListener(InputGatherer const*, Neat const&);
 
    void Create(Verb&);
-   void Update(Time const&, EventQueue const&);
+   void CollectEmits();
+   void Update(EventQueue const& globalEvents, EventQueue const& localEvents);
    void Refresh();
    void Teardown();
 };

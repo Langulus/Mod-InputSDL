@@ -54,9 +54,8 @@ void InputSDL::Teardown() {
 }
 
 /// Module update routine                                                     
-///   @param deltaTime time between updates                                   
 ///   @return false if the UI requested exit                                  
-bool InputSDL::Update(Time deltaTime) {
+bool InputSDL::Update(Time) {
    LglsProfile();
    Math::Vec2f mouseMovement;
    Math::Vec2f mouseScroll;
@@ -116,6 +115,8 @@ bool InputSDL::Update(Time deltaTime) {
       }
       case SDL_EVENT_KEY_DOWN: {
          // Keyboard key was pressed down                               
+         if (e.key.repeat)
+            break;
          auto newEvent = Event::From(
             TranslateKey(e.key.scancode),
             EventState::Begin
@@ -144,11 +145,13 @@ bool InputSDL::Update(Time deltaTime) {
    if (mouseScroll)
       PushEvent(Events::MouseScroll {EventState::Point, mouseScroll});
 
-   // Update all gatherers                                              
+   // Snapshot every inbox before any reaction can emit into another listener.
+   const auto events = std::move(mEventQueue);
    for (auto& gatherer : mGatherers)
-      gatherer.Update(deltaTime, mEventQueue);
+      gatherer.CollectEvents();
+   for (auto& gatherer : mGatherers)
+      gatherer.Update(events);
 
-   mEventQueue.Clear();
    return true;
 }
 
@@ -161,16 +164,7 @@ void InputSDL::Create(Verb& verb) {
 /// Push a global event, that will be propagated to all gatherers             
 ///   @param e event to push                                                  
 void InputSDL::PushEvent(Event const& e) {
-   const auto signature = EventSignature {e.GetEvent(), e.GetEventState()};
-   auto found = mEventQueue.Find(signature);
-   if (found) {
-      // Event-state pair already exists, merge payload           
-      found.GetVal().Concat(e.GetPayload());
-   }
-   else {
-      // Event-state pair doesn't exist yet                       
-      mEventQueue.Merge(signature, e);
-   }
+   Things::QueueInputEvent(mEventQueue, e);
 }
 
 /// SDL3 keyboard event -> Langulus event translator                          

@@ -7,6 +7,7 @@
 ///                                                                           
 #include "InputListener.hpp"
 #include "InputSDL.hpp"
+#include <Langulus/Event.hpp>
 
 
 /// Listener construction                                                     
@@ -23,6 +24,8 @@ InputListener::InputListener(InputGatherer const* producer, Neat const& descript
 /// First stage destruction                                                   
 void InputListener::Teardown() {
    mEventHandler = {};
+   mPendingEmits.Reset();
+   mReadyEmits.Reset();
    mAnticipators.Teardown();
    ProducedFrom<InputGatherer>::Teardown();
    Things::Part::Teardown();
@@ -39,24 +42,71 @@ void InputListener::Create(Verb& verb) {
    mAnticipators.Create(this, verb);
 }
 
-/// React on events                                                           
-///   @param deltaTime time between Update calls                              
-///   @param events events to react to                                        
-void InputListener::Update(Time const& deltaTime, EventQueue const& events) {
-   if (mEventHandler and events)
-      mEventHandler(events);
+void InputListener::CollectEmits() {
+   mReadyEmits = std::move(mPendingEmits);
+}
 
-   // Execute all active anticipators' scripts                          
-   for (auto& ant : mAnticipators) {
-      if (not ant.Interact(events))
-         continue;
-      
-      // The anticipator is active and needs to be updated each         
-      // tick. This is essentially a 'hold' event                       
-      VERBOSE_INPUT("Hold event triggered: ", ant.mEventType);
-      Many unusedSideEffects;
-      ant.mFlow.Update(deltaTime, unusedSideEffects);
+/// Handle point/edge reactions before running held actions for this tick.
+void InputListener::Update(EventQueue const& globalEvents, EventQueue const& localEvents) {
+   const auto visit = [&](auto&& action) {
+      for (auto pair : globalEvents)
+         action(pair.GetVal());
+      for (auto pair : localEvents)
+         action(pair.GetVal());
+      for (Event const& event : mReadyEmits)
+         action(event);
+   };
+
+   if (mEventHandler) {
+      if (globalEvents)
+         mEventHandler(globalEvents);
+      if (localEvents)
+         mEventHandler(localEvents);
+      for (Event const& event : mReadyEmits) {
+         EventQueue batch;
+         Things::QueueInputEvent(batch, event);
+         mEventHandler(batch);
+      }
    }
+
+   bool unfocused = false;
+   visit([&](Event const& event) {
+      if (event.GetEvent() == MetaTagOf<Events::WindowUnfocus>())
+         unfocused = true;
+      for (auto const& ant : mAnticipators) {
+         if (ant.mEventState != EventState::Hold
+         and ant.mEventType == event.GetEvent()
+         and ant.mEventState == event.GetEventState())
+            ant.React(*this, event.GetPayload());
+      }
+   });
+
+   for (auto& ant : mAnticipators) {
+      if (ant.mEventState != EventState::Hold)
+         continue;
+
+      Event const* latest = nullptr;
+      if (not unfocused) {
+         visit([&](Event const& event) {
+            const auto state = event.GetEventState();
+            if (event.GetEvent() == ant.mEventType and (state.IsBegin() or state.IsEnd())
+            and (not latest or event.GetTimestamp() > latest->GetTimestamp()
+               or (event.GetTimestamp() == latest->GetTimestamp() and state.IsEnd())))
+               latest = &event;
+         });
+      }
+      if (unfocused or (latest and latest->GetEventState().IsEnd())) {
+         ant.mActive = false;
+         ant.mHeldPayload.Reset();
+      }
+      else if (latest) {
+         ant.mActive = true;
+         ant.mHeldPayload = latest->GetPayload();
+      }
+      if (ant.mActive)
+         ant.React(*this, ant.mHeldPayload);
+   }
+   mReadyEmits.Reset();
 }
 
 /// Automatically create anticipators by analyzing owner's abilities,         
@@ -73,95 +123,34 @@ Anticipator::Anticipator(InputListener const* producer, Neat const& desc)
    : ProducedFrom {producer, desc} {
    // What event are we anticipating?                                   
    Event event;
-   if (desc.ExtractData(event))
-      Update(event);
+   if (desc.ExtractData(event)) {
+      mEventType = event.GetEvent();
+      mEventState = event.GetEventState();
+   }
    else {
       const auto tags = desc.GetData<RTTI::TMeta>();
-      LglsAssert(tags and tags->GetCount(),
+      LglsAssert(tags and tags->GetCount() == 1,
          "Invalid event for anticipator from: ", desc);
       mEventType = (*tags)[0].As<RTTI::TMeta>();
-
-      // Optional state override                                        
-      desc.ExtractData(mEventState);
    }
+   desc.ExtractData(mEventState);
+   LglsAssert(mEventType and mEventState.mState >= EventState::Point
+      and mEventState.mState <= EventState::Hold, "Invalid anticipator event: ", desc);
 
    // How do we react on trigger?                                       
    LglsAssert(desc.ExtractData(mScript), 
       "Missing script for anticipator from: ", desc);
 
-   // Add hierarchy and event payload as contexts, they will get        
-   // updated on each interaction/listener environment refresh          
-   mFlow.Push(&producer->GetOwners(), &mEventPayload, mScript.Parse());
-
-   VERBOSE_INPUT("Anticipator for ", mEventType, " (", mEventState, ") compiled: ");
-   #if VERBOSE_INPUT_ENABLED()
-      mFlow.Dump();
-   #endif
+   mReaction = mScript.Parse(false);
+   LglsAssert(mReaction, "Empty anticipator script: ", desc);
 }
 
-/// Interact with the anticipator                                             
-///   @param events the events                                                
-///   @return true if the anticipator is a 'hold' event and needs to be       
-///      handled in the Update() routine instead                              
-bool Anticipator::Interact(EventQueue const& events) {
-   Many unusedSideEffects;
-   const auto signature = EventSignature {mEventType, mEventState};
-   const auto foundEvent = events.Find(signature);
-   if (not foundEvent)
-      return false;
-
-   if (mEventState == EventState::Point) {
-      // Anticipator doesn't activate - its script will just be         
-      // executed once and then reset                                   
-      Update(*foundEvent);
-
-      VERBOSE_INPUT("Point event triggered: ", mEventType);
-      #if VERBOSE_INPUT_ENABLED()
-         mFlow.Dump();
-      #endif
-
-      mFlow.Reset();
-      mFlow.Update({}, unusedSideEffects);
-   }
-   else if (mEventState == EventState::Begin) {
-      // Anticipator doesn't activate - its script will just be         
-      // executed once on a Begin event                                 
-      Update(*foundEvent);
-
-      VERBOSE_INPUT("Begin event triggered: ", mEventType);
-      #if VERBOSE_INPUT_ENABLED()
-         mFlow.Dump();
-      #endif
-
-      mFlow.Reset();
-      mFlow.Update({}, unusedSideEffects);
-   }
-   else if (mEventState == EventState::End) {
-      // Anticipator doesn't activate - its script will just be         
-      // executed once on an End event                                  
-      Update(*foundEvent);
-
-      VERBOSE_INPUT("End event triggered: ", mEventType);
-      #if VERBOSE_INPUT_ENABLED()
-         mFlow.Dump();
-      #endif
-
-      mFlow.Reset();
-      mFlow.Update({}, unusedSideEffects);
-   }
-   else {
-      // Anticipator activates on Begin event, deactivates on an End    
-      // event, and shall execute its script on each tick inbetween     
-      // This is a 'hold' event and is handled from the Update routine  
-      if (not mActive) {
-         Update(*foundEvent);
-         mActive = true;
-         mFlow.Reset();
-      }
-      else mActive = false;
-   }
-
-   return mActive;
+void Anticipator::React(InputListener& listener, Many const& payload) const {
+   const auto reaction = Temporal::BindPast(mReaction, payload);
+   Many output;
+   bool skip = false;
+   LglsAssert(Flow::Execute(reaction, &listener, output, false, skip),
+      "Anticipator reaction failed for ", mEventType, ": ", mScript);
 }
 
 /// Stringify the anticipator                                                 

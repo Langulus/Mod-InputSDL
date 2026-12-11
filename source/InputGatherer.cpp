@@ -65,34 +65,18 @@ void InputGatherer::Create(Verb& verb) {
    mListeners.Create(this, verb);
 }
 
-/// Interact with all listeners                                               
-///   @param verb interaction verb                                            
-void InputGatherer::Interact(Verb& verb) {
-   // Gather the relevant events                                        
-   verb.ForEachDeep([&](Event const& e) {
-      PushEvent(e);
-      verb.Done();
-   });
-   verb.ForEachDeep([&](Tag const& tag) {
-      PushEvent(Event {tag});
-      verb.Done();
-   });
+void InputGatherer::CollectEvents() {
+   mReadyEvents = std::move(mEventQueue);
+   for (auto& listener : mListeners)
+      listener.CollectEmits();
 }
 
 /// System update routine                                                     
-///   @param deltaTime time between updates                                   
 ///   @param globalEvents global list of events                               
-///   @return false if the system has been terminated by user request         
-bool InputGatherer::Update(Time deltaTime, EventQueue const& globalEvents) {
-   // React to the gathered inputs                                      
-   for (auto& listener : mListeners) {
-      listener.Update(deltaTime, globalEvents);
-      listener.Update(deltaTime, mEventQueue);
-   }
-
-   // Consume the events                                                
-   mEventQueue.Clear();
-   return true;
+void InputGatherer::Update(EventQueue const& globalEvents) {
+   for (auto& listener : mListeners)
+      listener.Update(globalEvents, mReadyEvents);
+   mReadyEvents.Reset();
 }
 
 /// React on environmental change                                             
